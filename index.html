@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Instagram Post Generator</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .controls {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            margin-bottom: 30px;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            flex: 1;
+            min-width: 200px;
+            padding: 15px 25px;
+            font-size: 16px;
+            font-weight: bold;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(245, 87, 108, 0.4);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+        }
+
+        .btn-success:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(79, 172, 254, 0.4);
+        }
+
+        .custom-text-area {
+            margin-top: 20px;
+            display: none;
+        }
+
+        .custom-text-area.active {
+            display: block;
+        }
+
+        textarea {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            font-size: 16px;
+            font-family: inherit;
+            resize: vertical;
+            min-height: 100px;
+            transition: border-color 0.3s ease;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .canvas-container {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        #canvas {
+            max-width: 100%;
+            border-radius: 10px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+            color: #667eea;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error {
+            background: #ff4444;
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: none;
+        }
+
+        .error.active {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📸 Instagram Post Generator</h1>
+        
+        <div class="controls">
+            <div class="error" id="error"></div>
+            
+            <div class="btn-group">
+                <button class="btn-primary" onclick="generateRandomPost()">🎲 Generate Random Post</button>
+                <button class="btn-secondary" onclick="toggleCustomText()">✏️ Add Custom Text</button>
+                <button class="btn-success" onclick="downloadImage()">⬇️ Download Image</button>
+            </div>
+
+            <div class="custom-text-area" id="customTextArea">
+                <textarea id="customText" placeholder="Enter your custom quote or text here..."></textarea>
+                <button class="btn-primary" onclick="applyCustomText()" style="margin-top: 10px; width: 100%;">Apply Custom Text</button>
+            </div>
+
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                Generating your post...
+            </div>
+        </div>
+
+        <div class="canvas-container">
+            <canvas id="canvas" width="1080" height="1080"></canvas>
+        </div>
+    </div>
+
+    <script>
+        const API_KEY = 'AIzaSyBfrcl8sA9hAOej4rWWHnGXv786O4rINFc';
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        let currentImage = null;
+
+        const motivationalQuotes = [
+            "Believe you can and you're halfway there.",
+            "The only way to do great work is to love what you do.",
+            "Success is not final, failure is not fatal: it is the courage to continue that counts.",
+            "Don't watch the clock; do what it does. Keep going.",
+            "The future belongs to those who believe in the beauty of their dreams.",
+            "It does not matter how slowly you go as long as you do not stop.",
+            "Everything you've ever wanted is on the other side of fear.",
+            "Believe in yourself. You are braver than you think.",
+            "Act as if what you do makes a difference. It does.",
+            "Success is not how high you have climbed, but how you make a positive difference to the world.",
+            "Dream big and dare to fail.",
+            "The only impossible journey is the one you never begin.",
+            "Start where you are. Use what you have. Do what you can.",
+            "You are never too old to set another goal or to dream a new dream.",
+            "The harder you work for something, the greater you'll feel when you achieve it."
+        ];
+
+        function showLoading() {
+            document.getElementById('loading').classList.add('active');
+        }
+
+        function hideLoading() {
+            document.getElementById('loading').classList.remove('active');
+        }
+
+        function showError(message) {
+            const errorEl = document.getElementById('error');
+            errorEl.textContent = message;
+            errorEl.classList.add('active');
+            setTimeout(() => errorEl.classList.remove('active'), 5000);
+        }
+
+        function toggleCustomText() {
+            const textArea = document.getElementById('customTextArea');
+            textArea.classList.toggle('active');
+        }
+
+        async function getRandomImage() {
+            const width = 1080;
+            const height = 1080;
+            const randomId = Math.floor(Math.random() * 1000);
+            return `https://picsum.photos/${width}/${height}?random=${randomId}`;
+        }
+
+        async function generateQuoteWithAI() {
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key=${API_KEY}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        contents: [{
+                            parts: [{
+                                text: "Generate a short, powerful motivational quote (maximum 15 words). Only return the quote, nothing else."
+                            }]
+                        }]
+                    })
+                });
+
+                if (!response.ok) throw new Error('API request failed');
+                
+                const data = await response.json();
+                return data.candidates[0].content.parts[0].text.trim();
+            } catch (error) {
+                console.error('AI quote generation failed:', error);
+                return motivationalQuotes[Math.floor(Math.random() * motivationalQuotes.length)];
+            }
+        }
+
+        function wrapText(text, maxWidth) {
+            const words = text.split(' ');
+            const lines = [];
+            let currentLine = words[0];
+
+            for (let i = 1; i < words.length; i++) {
+                const word = words[i];
+                const width = ctx.measureText(currentLine + " " + word).width;
+                if (width < maxWidth) {
+                    currentLine += " " + word;
+                } else {
+                    lines.push(currentLine);
+                    currentLine = word;
+                }
+            }
+            lines.push(currentLine);
+            return lines;
+        }
+
+        async function drawPost(imageUrl, quote) {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                img.crossOrigin = "anonymous";
+                
+                img.onload = () => {
+                    // Draw image
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    
+                    // Add dark overlay
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    
+                    // Setup text
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    
+                    // Draw quote
+                    const fontSize = 60;
+                    ctx.font = `bold ${fontSize}px Arial, sans-serif`;
+                    ctx.fillStyle = 'white';
+                    ctx.strokeStyle = 'rgba(0, 0, 0, 0.8)';
+                    ctx.lineWidth = 3;
+                    
+                    const maxWidth = canvas.width - 100;
+                    const lines = wrapText(quote, maxWidth);
+                    const lineHeight = fontSize * 1.3;
+                    const totalHeight = lines.length * lineHeight;
+                    const startY = (canvas.height - totalHeight) / 2;
+                    
+                    lines.forEach((line, index) => {
+                        const y = startY + (index * lineHeight) + lineHeight / 2;
+                        ctx.strokeText(line, canvas.width / 2, y);
+                        ctx.fillText(line, canvas.width / 2, y);
+                    });
+                    
+                    currentImage = img;
+                    resolve();
+                };
+                
+                img.onerror = () => {
+                    reject(new Error('Failed to load image'));
+                };
+                
+                img.src = imageUrl;
+            });
+        }
+
+        async function generateRandomPost() {
+            try {
+                showLoading();
+                
+                const imageUrl = await getRandomImage();
+                const quote = await generateQuoteWithAI();
+                
+                await drawPost(imageUrl, quote);
+                
+                hideLoading();
+            } catch (error) {
+                hideLoading();
+                showError('Failed to generate post. Please try again.');
+                console.error(error);
+            }
+        }
+
+        async function applyCustomText() {
+            const customText = document.getElementById('customText').value.trim();
+            
+            if (!customText) {
+                showError('Please enter some text first!');
+                return;
+            }
+
+            try {
+                showLoading();
+                
+                let imageUrl;
+                if (currentImage) {
+                    imageUrl = currentImage.src;
+                } else {
+                    imageUrl = await getRandomImage();
+                }
+                
+                await drawPost(imageUrl, customText);
+                
+                hideLoading();
+                document.getElementById('customTextArea').classList.remove('active');
+                document.getElementById('customText').value = '';
+            } catch (error) {
+                hideLoading();
+                showError('Failed to apply custom text. Please try again.');
+                console.error(error);
+            }
+        }
+
+        function downloadImage() {
+            const link = document.createElement('a');
+            const timestamp = new Date().getTime();
+            link.download = `instagram-post-${timestamp}.png`;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        }
+
+        // Generate initial post
+        window.onload = () => {
+            generateRandomPost();
+        };
+    </script>
+</body>
+</html>
